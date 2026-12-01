@@ -128,7 +128,7 @@ router.post('/', editorOrAdmin, async (req, res) => {
          published_at, scheduled_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
          CASE WHEN $12 = 'published' THEN NOW() ELSE NULL END,
-         CASE WHEN $12 = 'published' THEN NULL ELSE $13 END)
+         CASE WHEN $12 = 'published' THEN NULL ELSE $13::timestamptz END)
        RETURNING *`,
       [type, status || 'draft', slug, title, excerpt, content ? JSON.stringify(content) : null,
        featured_image_url, is_featured || false, req.user.id, meta_title, meta_description, status || 'draft',
@@ -183,7 +183,7 @@ router.put('/:id', editorOrAdmin, async (req, res) => {
            ELSE published_at END,
          scheduled_at = CASE
            WHEN $12 = 'published' THEN NULL
-           ELSE $13 END
+           ELSE $13::timestamptz END
        WHERE id = $11
        RETURNING *`,
       [type, status, slug, title, excerpt, content ? JSON.stringify(content) : null,
