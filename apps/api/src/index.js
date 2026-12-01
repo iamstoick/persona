@@ -29,6 +29,7 @@ import coursesRoutes from './routes/courses.js';
 import adminCoursesRoutes from './routes/adminCourses.js';
 import slidesRoutes from './routes/slides.js';
 import adminSlidesRoutes from './routes/adminSlides.js';
+import { startScheduler } from './services/scheduler.js';
 
 const MISSING_VARS = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']
   .filter((k) => !process.env[k]);
@@ -118,3 +119,7 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`API listening on :${PORT}`));
+
+// Scheduled-post publisher: drafts with scheduled_at reached flip to
+// published. Self-contained (errors only log), safe with a single API replica.
+startScheduler();

@@ -10,6 +10,7 @@ interface Post {
   title: string;
   author_name: string;
   updated_at: string;
+  scheduled_at: string | null;
 }
 
 const PAGE_SIZE = 20;
@@ -103,7 +104,7 @@ export default function AdminPostsPage() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid #1F1F1F' }}>
-              {['Title', 'Type', 'Status', 'Author', 'Updated', ''].map((h) => (
+              {['Title', 'Type', 'Status', 'Scheduled', 'Author', 'Updated', ''].map((h) => (
                 <th key={h} style={{ padding: '0.75rem 1rem', textAlign: 'left', color: '#888888', fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 400 }}>
                   {h}
                 </th>
@@ -126,6 +127,11 @@ export default function AdminPostsPage() {
                     {post.status}
                   </span>
                 </td>
+                <td style={{ padding: '0.75rem 1rem', color: post.scheduled_at ? '#FFB800' : '#555555', fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>
+                  {post.status === 'draft' && post.scheduled_at
+                    ? new Date(post.scheduled_at).toLocaleString()
+                    : '—'}
+                </td>
                 <td style={{ padding: '0.75rem 1rem', color: '#888888', fontSize: '0.8rem' }}>{post.author_name}</td>
                 <td style={{ padding: '0.75rem 1rem', color: '#888888', fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>
                   {new Date(post.updated_at).toLocaleDateString()}
@@ -140,7 +146,7 @@ export default function AdminPostsPage() {
             ))}
             {posts.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ padding: '2rem', textAlign: 'center', color: '#888888', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
+                <td colSpan={7} style={{ padding: '2rem', textAlign: 'center', color: '#888888', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
                   No posts found.
                 </td>
               </tr>

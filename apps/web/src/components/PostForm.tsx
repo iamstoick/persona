@@ -22,6 +22,15 @@ interface PostData {
   tags?: string[];
   author_name?: string | null;
   published_at?: string | null;
+  scheduled_at?: string | null;
+}
+
+// datetime-local needs local "YYYY-MM-DDTHH:mm" — toISOString is UTC, so build it manually.
+function isoToLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 interface Props {
@@ -47,6 +56,7 @@ export function PostForm({ initial = {} }: Props) {
     categories: (initial.categories || []).join(', '),
     tags: (initial.tags || []).join(', '),
     content: initial.content || null,
+    scheduledAt: initial.scheduled_at ? isoToLocalInput(initial.scheduled_at) : '',
   });
 
   const inputStyle: React.CSSProperties = {
@@ -70,7 +80,14 @@ export function PostForm({ initial = {} }: Props) {
   async function save(status?: string) {
     setSaving(true);
     setError(null);
-    const body = { ...form, status: status || form.status };
+    // datetime-local parses as local time; the API stores UTC. Empty clears the schedule.
+    const ms = form.scheduledAt ? Date.parse(form.scheduledAt) : NaN;
+    const body = {
+      ...form,
+      scheduledAt: undefined,
+      scheduled_at: Number.isNaN(ms) ? null : new Date(ms).toISOString(),
+      status: status || form.status,
+    };
     const method = initial.id ? 'PUT' : 'POST';
     const path = initial.id ? `/api/admin/posts/${initial.id}` : '/api/admin/posts';
 
@@ -146,6 +163,23 @@ export function PostForm({ initial = {} }: Props) {
             <option value="published">Published</option>
             <option value="archived">Archived</option>
           </select>
+
+          {form.status === 'draft' && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <label style={labelStyle}>Publish on (schedule)</label>
+              <input
+                type="datetime-local"
+                style={{ ...inputStyle, fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}
+                value={form.scheduledAt}
+                onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
+              />
+              <p style={{ color: '#888888', fontFamily: 'var(--font-mono)', fontSize: '0.7rem', margin: '0.35rem 0 0' }}>
+                {form.scheduledAt
+                  ? 'Stays a draft until then — the site publishes it automatically.'
+                  : 'Leave empty for a plain draft.'}
+              </p>
+            </div>
+          )}
 
           <label style={labelStyle}>Slug</label>
           <input style={{ ...inputStyle, marginBottom: '0.75rem', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />

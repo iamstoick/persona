@@ -19,6 +19,15 @@ function slugify(name) {
   return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+// Accepts an ISO date string (or empty) from the admin form and normalizes it
+// for the scheduled_at column. Anything unparseable is a 400, never silent NULL.
+function parseScheduledAt(value) {
+  if (value === undefined || value === null || value === '') return { ok: true, value: null };
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return { ok: false };
+  return { ok: true, value: d.toISOString() };
+}
+
 // Replaces a post's category/tag assignments: upserts the terms by slug, then
 // rewrites the join rows. Runs inside the caller's transaction (client).
 const SYNC_TABLES = new Set(['categories', 'tags', 'post_categories', 'post_tags']);
@@ -100,7 +109,10 @@ router.get('/', editorOrAdmin, async (req, res) => {
 
 router.post('/', editorOrAdmin, async (req, res) => {
   const { type, status, slug, title, excerpt, content, featured_image_url,
-          is_featured, meta_title, meta_description, categories, tags } = req.body;
+          is_featured, meta_title, meta_description, categories, tags, scheduled_at } = req.body;
+
+  const sched = parseScheduledAt(scheduled_at);
+  if (!sched.ok) return res.status(400).json({ error: 'Invalid scheduled_at — must be an ISO date or empty.' });
 
   const client = await pool.connect();
   try {
@@ -113,12 +125,14 @@ router.post('/', editorOrAdmin, async (req, res) => {
     const { rows } = await client.query(
       `INSERT INTO posts (type, status, slug, title, excerpt, content,
          featured_image_url, is_featured, author_id, meta_title, meta_description,
-         published_at)
+         published_at, scheduled_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
-         CASE WHEN $12 = 'published' THEN NOW() ELSE NULL END)
+         CASE WHEN $12 = 'published' THEN NOW() ELSE NULL END,
+         CASE WHEN $12 = 'published' THEN NULL ELSE $13 END)
        RETURNING *`,
       [type, status || 'draft', slug, title, excerpt, content ? JSON.stringify(content) : null,
-       featured_image_url, is_featured || false, req.user.id, meta_title, meta_description, status || 'draft']
+       featured_image_url, is_featured || false, req.user.id, meta_title, meta_description, status || 'draft',
+       sched.value]
     );
     await syncTerms(client, rows[0].id, categories, 'categories', 'post_categories', 'category_id');
     await syncTerms(client, rows[0].id, tags, 'tags', 'post_tags', 'tag_id');
@@ -144,7 +158,10 @@ router.get('/:id', editorOrAdmin, async (req, res) => {
 
 router.put('/:id', editorOrAdmin, async (req, res) => {
   const { type, status, slug, title, excerpt, content, featured_image_url,
-          is_featured, meta_title, meta_description, categories, tags } = req.body;
+          is_featured, meta_title, meta_description, categories, tags, scheduled_at } = req.body;
+
+  const sched = parseScheduledAt(scheduled_at);
+  if (!sched.ok) return res.status(400).json({ error: 'Invalid scheduled_at — must be an ISO date or empty.' });
 
   const { rows: existing } = await pool.query('SELECT slug FROM posts WHERE id = $1', [req.params.id]);
   const oldSlug = existing[0]?.slug;
@@ -163,11 +180,15 @@ router.put('/:id', editorOrAdmin, async (req, res) => {
          meta_title = $9, meta_description = $10,
          published_at = CASE
            WHEN $12 = 'published' AND published_at IS NULL THEN NOW()
-           ELSE published_at END
+           ELSE published_at END,
+         scheduled_at = CASE
+           WHEN $12 = 'published' THEN NULL
+           ELSE $13 END
        WHERE id = $11
        RETURNING *`,
       [type, status, slug, title, excerpt, content ? JSON.stringify(content) : null,
-       featured_image_url, is_featured || false, meta_title, meta_description, req.params.id, status]
+       featured_image_url, is_featured || false, meta_title, meta_description, req.params.id, status,
+       sched.value]
     );
 
     if (!rows[0]) {
