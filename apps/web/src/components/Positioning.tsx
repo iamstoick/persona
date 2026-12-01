@@ -25,9 +25,11 @@ export function Positioning() {
         Filipino software engineer based in the Philippines — working worldwide as a{' '}
         <strong style={{ color: '#E8E8E8', fontWeight: 600 }}>Drupal developer</strong>,{' '}
         <strong style={{ color: '#E8E8E8', fontWeight: 600 }}>DevOps engineer</strong>, and{' '}
-        <strong style={{ color: '#E8E8E8', fontWeight: 600 }}>AI engineer</strong>. Consulting,
-        staff augmentation, and technical support leadership for teams that need senior,
-        reliable coverage.
+        <strong style={{ color: '#E8E8E8', fontWeight: 600 }}>AI engineer</strong> — and creator
+        of the{' '}
+        <strong style={{ color: '#E8E8E8', fontWeight: 600 }}>Toto programming language</strong>.
+        Consulting, staff augmentation, and technical support leadership for teams that need
+        senior, reliable coverage.
       </p>
     </section>
   );
